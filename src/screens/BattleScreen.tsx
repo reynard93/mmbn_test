@@ -10,10 +10,17 @@
  */
 
 import React, { useEffect, useRef, useCallback, useMemo } from "react";
-import { View, StyleSheet, Dimensions, StatusBar } from "react-native";
+import {
+  View,
+  StyleSheet,
+  Dimensions,
+  StatusBar,
+  Platform,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { BattleRenderer, spriteAtlasManager } from "@/game/rendering";
-import { TouchControls } from "@/game/input";
+import { BattleRendererWeb } from "@/game/rendering/BattleRendererWeb";
+import { TouchControls, inputManager } from "@/game/input";
 import { BattleHUD } from "./BattleScreen/BattleHUD";
 import { ChipSelectOverlay } from "./BattleScreen/ChipSelectOverlay";
 import {
@@ -28,6 +35,7 @@ import {
 } from "@/store/battleStore";
 import type { BattleConfig } from "@/types/battle";
 import type { ChipInstance } from "@/types/chip";
+import { STARTER_FOLDER } from "@/data/mockFolder";
 
 // ============================================================================
 // Types
@@ -50,7 +58,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   playerHP: 100,
   playerMaxHP: 100,
-  folder: [],
+  folder: STARTER_FOLDER,
   enemies: [],
 };
 
@@ -83,8 +91,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   const deselectChip = useBattleStore((state) => state.deselectChip);
   const confirmChipSelection = useBattleStore((state) => state.confirmChipSelection);
   const skipChipSelection = useBattleStore((state) => state.skipChipSelection);
+  const movePlayer = useBattleStore((state) => state.movePlayer);
 
   // Refs for game loop
+  const lastDirectionRef = useRef<string | null>(null);
   const lastTimeRef = useRef<number>(Date.now());
   const frameIdRef = useRef<number | null>(null);
 
@@ -141,6 +151,23 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     }
   }, [context?.battleOver, context?.playerWon, onBattleEnd]);
 
+  // Subscribe to input for player movement
+  useEffect(() => {
+    const unsubscribe = inputManager.subscribe((state) => {
+      // Only trigger movement when direction changes (not on every input update)
+      if (state.direction !== lastDirectionRef.current) {
+        lastDirectionRef.current = state.direction;
+        if (state.direction) {
+          movePlayer(state.direction);
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [movePlayer]);
+
   // ==========================================================================
   // Render Dimensions
   // ==========================================================================
@@ -169,16 +196,26 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     <GestureHandlerRootView style={styles.container}>
       <StatusBar hidden />
 
-      {/* Battle Canvas (Skia) */}
+      {/* Battle Canvas - Use web renderer on web, Skia on native */}
       <View style={[styles.canvasContainer, { height: canvasHeight }]}>
-        <BattleRenderer
-          grid={context.grid}
-          world={context.world}
-          width={SCREEN_WIDTH}
-          height={canvasHeight}
-          atlasManager={spriteAtlasManager}
-          backgroundColor="#1a1a2e"
-        />
+        {Platform.OS === "web" ? (
+          <BattleRendererWeb
+            grid={context.grid}
+            world={context.world}
+            width={SCREEN_WIDTH}
+            height={canvasHeight}
+            backgroundColor="#1a1a2e"
+          />
+        ) : (
+          <BattleRenderer
+            grid={context.grid}
+            world={context.world}
+            width={SCREEN_WIDTH}
+            height={canvasHeight}
+            atlasManager={spriteAtlasManager}
+            backgroundColor="#1a1a2e"
+          />
+        )}
       </View>
 
       {/* Battle HUD (HP, Custom Gauge, Chips) */}

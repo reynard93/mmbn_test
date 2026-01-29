@@ -503,7 +503,7 @@ export class NaviCustGrid {
         } else if (cell.programId !== null) {
           result += cell.isBugged ? 'X' : '#';
         } else if (cell.commandLineColor) {
-          result += cell.commandLineColor[0].toUpperCase();
+          result += (cell.commandLineColor[0] ?? '.').toUpperCase();
         } else {
           result += '.';
         }

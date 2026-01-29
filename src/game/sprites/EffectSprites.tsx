@@ -202,8 +202,8 @@ export const BusterShot: React.FC<BusterShotProps> = ({
   const sizes = [4, 8, 12, 16]; // Size based on charge
   const colors = [P.megamanCyan, P.effectCyan, P.effectYellow, P.effectWhite];
   
-  const size = sizes[chargeLevel] * scale;
-  const color = colors[chargeLevel];
+  const size = (sizes[chargeLevel] ?? 4) * scale;
+  const color = colors[chargeLevel] ?? P.megamanCyan;
   
   return (
     <Group transform={[{ translateX: x - size / 2 }, { translateY: y - size / 2 }]}>
@@ -243,9 +243,10 @@ export const ChargeGlow: React.FC<ChargeGlowProps> = ({
   elapsedTime,
   scale = 2,
 }) => {
-  const baseSize = [16, 24, 32][chargeLevel - 1] * scale;
+  const baseSizes = [16, 24, 32];
+  const baseSize = (baseSizes[chargeLevel - 1] ?? 16) * scale;
   const colors = [P.megamanCyan, P.effectYellow, P.effectWhite];
-  const color = colors[chargeLevel - 1];
+  const color = colors[chargeLevel - 1] ?? P.megamanCyan;
   
   // Pulsing animation
   const pulse = Math.sin(elapsedTime / 100) * 0.2 + 0.8;

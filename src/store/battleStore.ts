@@ -23,6 +23,10 @@ import {
   createExecutionPhase,
   createResultPhase,
 } from "@/game/battle/phases";
+import { spawnEnemies, spawnPlayer, MOCK_ENEMY_CONFIGS } from "@/data/mockEnemies";
+import { inputManager, type Direction } from "@/game/input/InputManager";
+import { ComponentTypes } from "@/game/ecs/types";
+import type { PositionComponent } from "@/game/ecs/components/PositionComponent";
 
 // ============================================================================
 // Store Interface
@@ -42,6 +46,7 @@ interface BattleStore {
   startBattle: (config: BattleConfig) => void;
   endBattle: () => void;
   update: (delta: number) => void;
+  movePlayer: (direction: Direction) => void;
 
   // Chip Selection
   selectChip: (index: number) => void;
@@ -82,6 +87,23 @@ export const useBattleStore = create<BattleStore>((set, get) => ({
   startBattle: (config: BattleConfig) => {
     // Create battle context
     const context = createBattleContext(config);
+
+    // Spawn player into the world
+    const playerId = spawnPlayer(
+      context.world,
+      context.grid,
+      context.playerHP,
+      context.playerMaxHP,
+      context.playerEntityId
+    );
+    console.debug(`Spawned player: ${playerId}`);
+
+    // Spawn mock enemies into the world
+    const enemyIds = spawnEnemies(context.world, context.grid, MOCK_ENEMY_CONFIGS);
+    context.enemyIds = enemyIds;
+    
+    console.debug(`Spawned ${enemyIds.length} enemies:`, enemyIds);
+    console.debug(`World entity count: ${context.world.getEntityCount()}`);
 
     // Generate initial chip pool
     context.chipPool = generateChipPool(context);
@@ -149,6 +171,71 @@ export const useBattleStore = create<BattleStore>((set, get) => ({
 
     // Force re-render by updating context reference
     set({ context: { ...context } });
+  },
+
+  // ==========================================================================
+  // Player Movement
+  // ==========================================================================
+
+  movePlayer: (direction: Direction) => {
+    const { context, stateMachine } = get();
+
+    // Only allow movement during execution phase
+    if (!context || !stateMachine) return;
+    const phase = stateMachine.getCurrentPhase();
+    if (phase !== "execution") {
+      console.debug(`movePlayer blocked: phase is ${phase}, not execution`);
+      return;
+    }
+    if (!direction) return;
+    console.debug(`movePlayer called: direction=${direction}`);
+
+    const playerEntity = context.world.getEntity(context.playerEntityId);
+    if (!playerEntity) return;
+
+    const position = playerEntity.getComponent<PositionComponent>(ComponentTypes.POSITION);
+    if (!position) return;
+
+    // Calculate new position based on direction
+    let newX = position.gridX;
+    let newY = position.gridY;
+
+    switch (direction) {
+      case "up":
+        newY = Math.max(0, newY - 1);
+        break;
+      case "down":
+        newY = Math.min(2, newY + 1);
+        break;
+      case "left":
+        newX = Math.max(0, newX - 1);
+        break;
+      case "right":
+        // Player can only move within their side (columns 0-2)
+        newX = Math.min(2, newX + 1);
+        break;
+    }
+
+    // Don't move if position didn't change
+    if (newX === position.gridX && newY === position.gridY) return;
+
+    // Try to move on grid
+    const moved = context.grid.moveEntity(context.playerEntityId, newX, newY);
+    
+    if (moved) {
+      // Update entity's position component
+      position.gridX = newX;
+      position.gridY = newY;
+      position.x = newX * 40; // Update pixel position (40px per grid cell)
+      position.y = newY * 40;
+      
+      console.debug(`Player moved to grid (${newX}, ${newY})`);
+      
+      // Trigger re-render
+      set({ context: { ...context } });
+    } else {
+      console.debug(`Player move failed: target (${newX}, ${newY}) blocked or same position`);
+    }
   },
 
   // ==========================================================================

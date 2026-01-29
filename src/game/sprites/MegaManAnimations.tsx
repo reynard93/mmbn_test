@@ -171,10 +171,12 @@ export const MegaManSprite: React.FC<MegaManSpriteProps> = ({
     animation === 'idle' || animation === 'battle_idle'
   );
   
-  const currentFrame = frames[frameIndex] || frames[0];
+  const currentFrame = frames[frameIndex] ?? frames[0] ?? [];
   
   const rects = useMemo(() => {
     const result: Array<{ px: number; py: number; color: string }> = [];
+    if (!currentFrame || currentFrame.length === 0) return result;
+    
     const height = currentFrame.length;
     const width = currentFrame[0]?.length ?? 0;
     

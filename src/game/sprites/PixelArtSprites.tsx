@@ -6,7 +6,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { Rect, Group, Paint, Color } from '@shopify/react-native-skia';
+import { Rect, Group } from '@shopify/react-native-skia';
 
 // ============================================================================
 // MMBN Color Palette
@@ -228,7 +228,7 @@ export const PixelHealthBar: React.FC<{
   const fillWidth = Math.floor(width * percentage);
   
   // Color based on health
-  let fillColor = P.hpGreen;
+  let fillColor: string = P.hpGreen;
   if (percentage < 0.25) fillColor = P.hpRed;
   else if (percentage < 0.5) fillColor = P.hpYellow;
   
