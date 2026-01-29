@@ -1,12 +1,13 @@
 {
   "name": "expo-init-temp",
   "version": "1.0.0",
-  "main": "index.ts",
+  "main": "index",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "postinstall": "npx @shopify/react-native-skia setup-canvaskit || true"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
