@@ -7,6 +7,8 @@ import type { PhaseHandler } from "../BattleStateMachine";
 import type { BattleContext, BattlePhase } from "../BattleContext";
 import { allEnemiesDefeated, updateBustingScore } from "../BattleContext";
 import { DEFAULT_CUSTOM_GAUGE } from "@/types/battle";
+import { createEnemyAISystem } from "../systems/EnemyAISystem";
+import { ChipEffectSystem, ChipEffectContext } from "@/game/chips/ChipEffectSystem";
 
 // ============================================================================
 // Constants
@@ -38,6 +40,12 @@ export class ExecutionPhase implements PhaseHandler {
   /** Current chip being used (index in selectedChips) */
   private currentChipIndex: number = 0;
 
+  /** Enemy AI system instance */
+  private enemyAISystem: ReturnType<typeof createEnemyAISystem> | null = null;
+
+  /** Chip effect system instance */
+  private chipEffectSystem: ChipEffectSystem = new ChipEffectSystem();
+
   /**
    * Enter execution phase
    * - Enable player movement
@@ -51,8 +59,12 @@ export class ExecutionPhase implements PhaseHandler {
     // Reset custom gauge (will fill during execution)
     context.customGauge = 0;
 
-    // TODO: Enable player movement input
-    // TODO: Start enemy AI systems
+    // Player movement is enabled by default - battleStore.movePlayer
+    // checks the phase is "execution" before allowing movement
+
+    // Start enemy AI systems
+    this.enemyAISystem = createEnemyAISystem();
+    context.world.addSystem(this.enemyAISystem);
 
     console.debug(
       `Execution phase started - ${context.selectedChips.length} chips queued`
@@ -115,6 +127,12 @@ export class ExecutionPhase implements PhaseHandler {
    * - Clean up execution state
    */
   exit(context: BattleContext): void {
+    // Remove enemy AI system from world
+    if (this.enemyAISystem) {
+      context.world.removeSystem(this.enemyAISystem.name);
+      this.enemyAISystem = null;
+    }
+
     // Clear used chips
     context.selectedChips = [];
     this.currentChipIndex = 0;
@@ -163,8 +181,28 @@ export class ExecutionPhase implements PhaseHandler {
 
     this.currentChipIndex += 1;
 
-    // TODO: Execute chip effect
-    console.debug(`Used chip: ${chip.chip.name} (${chip.code})`);
+    // Execute chip effect
+    const effectContext: ChipEffectContext = {
+      world: context.world,
+      grid: context.grid,
+      userId: context.playerEntityId,
+      chip: chip,
+      facingDirection: 1, // Player faces right by default
+    };
+
+    const result = this.chipEffectSystem.executeChip(effectContext);
+
+    if (result.success) {
+      console.debug(
+        `Chip effect executed: ${chip.chip.name} - ` +
+        `${result.hitEntities.length} hits, ${result.totalDamage} damage`
+      );
+
+      // Track total damage dealt for result screen
+      context.totalDamageDealt += result.totalDamage;
+    } else {
+      console.debug(`Chip effect failed: ${chip.chip.name} - ${result.error}`);
+    }
 
     return true;
   }
@@ -199,6 +237,15 @@ export class ExecutionPhase implements PhaseHandler {
       type: "damage_taken",
       value: damage,
     });
+  }
+
+  /**
+   * Apply damage to enemy
+   * Called when player deals damage to enemies
+   */
+  applyEnemyDamage(context: BattleContext, damage: number): void {
+    // Track total damage dealt for result screen
+    context.totalDamageDealt += damage;
   }
 
   /**

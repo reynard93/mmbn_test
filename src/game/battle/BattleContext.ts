@@ -78,6 +78,10 @@ export interface BattleContext {
   bustingLevel: "S" | "A" | "B" | "C" | "D" | null;
   /** Battle rewards (null until victory) */
   rewards: BattleResult | null;
+  /** Total damage dealt to enemies during battle */
+  totalDamageDealt: number;
+  /** Whether to show result screen UI */
+  showResultScreen: boolean;
 
   // Flags
   /** Whether battle has ended */
@@ -146,6 +150,8 @@ export function createBattleContext(config: BattleConfig): BattleContext {
     // Results
     bustingLevel: null,
     rewards: null,
+    totalDamageDealt: 0,
+    showResultScreen: false,
 
     // Flags
     battleOver: false,

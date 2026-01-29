@@ -13,6 +13,7 @@ import { ComponentTypes } from "../ecs/types";
 import type { PositionComponent } from "../ecs/components/PositionComponent";
 import type { TeamComponent, Team } from "../ecs/components/TeamComponent";
 import type { HealthComponent } from "../ecs/components/HealthComponent";
+import type { ElementComponent } from "../ecs/components/ElementComponent";
 import { areEnemies } from "../ecs/components/TeamComponent";
 import {
   calculateDamage,
@@ -316,7 +317,10 @@ export class ProjectileSystem {
     projectile.hitEntities.add(targetId);
 
     // Get target's element (default to Null)
-    const targetElement: Element = "Null"; // TODO: Get from entity component
+    const targetElementComp = target.getComponent<ElementComponent>(ComponentTypes.ELEMENT);
+    const targetElement: Element = targetElementComp?.element
+      ? (targetElementComp.element.charAt(0).toUpperCase() + targetElementComp.element.slice(1)) as Element
+      : "Null";
 
     // Calculate damage
     const damageContext: DamageContext = {
@@ -330,8 +334,48 @@ export class ProjectileSystem {
     // Apply damage
     applyDamageToEntity(world, targetId, result.finalDamage);
 
-    // TODO: Apply knockback if charged shot
-    // TODO: Grant invincibility frames to target
+    // Apply knockback if charged shot
+    if (projectile.knockback) {
+      const targetPos = target.getComponent<PositionComponent>(ComponentTypes.POSITION);
+      if (targetPos) {
+        // Move entity back 1 panel opposite to projectile direction
+        let knockbackX = 0;
+        let knockbackY = 0;
+
+        switch (projectile.direction) {
+          case "left":
+            knockbackX = 1; // Push right
+            break;
+          case "right":
+            knockbackX = -1; // Push left
+            break;
+          case "up":
+            knockbackY = 1; // Push down
+            break;
+          case "down":
+            knockbackY = -1; // Push up
+            break;
+        }
+
+        // Create updated position component
+        const updatedPosition: PositionComponent = {
+          ...targetPos,
+          gridX: targetPos.gridX + knockbackX,
+          gridY: targetPos.gridY + knockbackY,
+        };
+        target.addComponent(updatedPosition);
+      }
+    }
+
+    // Grant invincibility frames to target
+    const targetHealth = target.getComponent<HealthComponent>(ComponentTypes.HEALTH);
+    if (targetHealth) {
+      const updatedHealth: HealthComponent = {
+        ...targetHealth,
+        invincibilityFrames: 60, // 1 second of invincibility at 60fps
+      };
+      target.addComponent(updatedHealth);
+    }
   }
 
   /**

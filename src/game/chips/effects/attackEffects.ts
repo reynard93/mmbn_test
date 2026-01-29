@@ -14,6 +14,7 @@ import { ComponentTypes } from "../../ecs/types";
 import type { HealthComponent } from "../../ecs/components/HealthComponent";
 import type { PositionComponent } from "../../ecs/components/PositionComponent";
 import type { TeamComponent } from "../../ecs/components/TeamComponent";
+import type { ElementComponent } from "../../ecs/components/ElementComponent";
 import type { GridPosition } from "@/types/battle";
 
 // ============================================================================
@@ -69,7 +70,10 @@ function applyDamageToTargets(
     const panelType = panel?.type ?? "Normal";
 
     // Calculate final damage
-    const targetElement = "Null"; // TODO: Get from entity component
+    const targetElementComp = entity.getComponent<ElementComponent>(ComponentTypes.ELEMENT);
+    const targetElement = targetElementComp?.element
+      ? (targetElementComp.element.charAt(0).toUpperCase() + targetElementComp.element.slice(1))
+      : "Null";
     const finalDamage = calculateDamage(
       damage,
       ctx.chip.chip.element,

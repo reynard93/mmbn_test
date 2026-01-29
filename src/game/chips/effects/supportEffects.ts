@@ -10,6 +10,44 @@ import type { HealthComponent } from "../../ecs/components/HealthComponent";
 import type { PositionComponent } from "../../ecs/components/PositionComponent";
 import type { GridPosition } from "@/types/battle";
 import type { PanelType, StatusEffect } from "@/types/chip";
+import type { StatusEffect as InternalStatusEffect } from "../../ecs/components/StatusEffectComponent";
+import {
+  addStatusEffect,
+  createStatusEffectComponent,
+} from "../../ecs/components/StatusEffectComponent";
+
+// ============================================================================
+// Status Effect Type Mapping
+// ============================================================================
+
+/**
+ * Map chip StatusEffectType to internal StatusEffect type
+ * @param chipEffectType - The effect type from chip definition
+ * @returns Internal status effect type
+ */
+function mapToInternalStatusEffect(chipEffectType: string): InternalStatusEffect | null {
+  const mapping: Record<string, InternalStatusEffect> = {
+    Paralyze: "paralyzed",
+    Freeze: "frozen",
+    Stun: "stunned",
+    Blind: "blinded",
+    Confuse: "confused",
+    Poison: "poisoned",
+    Slow: "slowed",
+    Invisible: "weakened", // Invisible maps to weakened (cannot target = weaker)
+    Barrier: "shielded",
+    Aura: "shielded",
+    SuperArmor: "shielded",
+  };
+
+  const internalType = mapping[chipEffectType];
+  if (!internalType) {
+    console.warn(`Unknown status effect type: ${chipEffectType}`);
+    return null;
+  }
+
+  return internalType;
+}
 
 // ============================================================================
 // Helper Functions
@@ -156,8 +194,17 @@ export const barrierEffect: ChipEffectHandler = (ctx: ChipEffectContext): ChipEf
   const userPos = getUserPosition(ctx);
   const status: StatusEffect = { type: "Barrier", duration: -1 }; // -1 = until removed
 
-  // TODO: Add status effect component to entity
-  // For now, just return success with the status to apply
+  // Add status effect component to entity if not present
+  if (!entity.hasComponent(ComponentTypes.STATUS_EFFECT)) {
+    const statusComponent = createStatusEffectComponent();
+    const internalEffect = mapToInternalStatusEffect("Barrier");
+    if (internalEffect) {
+      // Add shielded effect with -1 duration (until removed)
+      const updatedComponent = addStatusEffect(statusComponent, internalEffect, -1);
+      // Store component on entity for system processing
+      (entity as { statusEffectComponent?: typeof updatedComponent }).statusEffectComponent = updatedComponent;
+    }
+  }
 
   return {
     success: true,
@@ -178,6 +225,16 @@ export const barrier100Effect: ChipEffectHandler = (ctx: ChipEffectContext): Chi
   const userPos = getUserPosition(ctx);
   const status: StatusEffect = { type: "Aura", duration: -1, threshold: 100 };
 
+  // Add status effect component to entity if not present
+  if (!entity.hasComponent(ComponentTypes.STATUS_EFFECT)) {
+    const statusComponent = createStatusEffectComponent();
+    const internalEffect = mapToInternalStatusEffect("Aura");
+    if (internalEffect) {
+      const updatedComponent = addStatusEffect(statusComponent, internalEffect, -1);
+      (entity as { statusEffectComponent?: typeof updatedComponent }).statusEffectComponent = updatedComponent;
+    }
+  }
+
   return {
     success: true,
     hitEntities: [ctx.userId],
@@ -197,6 +254,18 @@ export const invisEffect: ChipEffectHandler = (ctx: ChipEffectContext): ChipEffe
   const userPos = getUserPosition(ctx);
   const status: StatusEffect = { type: "Invisible", duration: 3 }; // 3 turns
 
+  // Add status effect component to entity if not present
+  if (!entity.hasComponent(ComponentTypes.STATUS_EFFECT)) {
+    const statusComponent = createStatusEffectComponent();
+    const internalEffect = mapToInternalStatusEffect("Invisible");
+    if (internalEffect) {
+      // Convert turns to frames (assuming 60fps, ~3 seconds per turn = 180 frames)
+      const frames = status.duration * 180;
+      const updatedComponent = addStatusEffect(statusComponent, internalEffect, frames);
+      (entity as { statusEffectComponent?: typeof updatedComponent }).statusEffectComponent = updatedComponent;
+    }
+  }
+
   return {
     success: true,
     hitEntities: [ctx.userId],
@@ -215,6 +284,18 @@ export const shadowEffect: ChipEffectHandler = (ctx: ChipEffectContext): ChipEff
 
   const userPos = getUserPosition(ctx);
   const status: StatusEffect = { type: "Invisible", duration: 5 }; // 5 turns
+
+  // Add status effect component to entity if not present
+  if (!entity.hasComponent(ComponentTypes.STATUS_EFFECT)) {
+    const statusComponent = createStatusEffectComponent();
+    const internalEffect = mapToInternalStatusEffect("Invisible");
+    if (internalEffect) {
+      // Convert turns to frames (assuming 60fps, ~3 seconds per turn = 180 frames)
+      const frames = status.duration * 180;
+      const updatedComponent = addStatusEffect(statusComponent, internalEffect, frames);
+      (entity as { statusEffectComponent?: typeof updatedComponent }).statusEffectComponent = updatedComponent;
+    }
+  }
 
   return {
     success: true,

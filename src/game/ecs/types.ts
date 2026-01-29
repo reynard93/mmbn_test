@@ -95,6 +95,9 @@ export const ComponentTypes = {
   VELOCITY: "velocity",
   ANIMATION: "animation",
   INPUT: "input",
+  ELEMENT: "element",
+  INVINCIBILITY: "invincibility",
+  STATUS_EFFECT: "status_effect",
 } as const;
 
 /**

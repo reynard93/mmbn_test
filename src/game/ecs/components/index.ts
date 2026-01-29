@@ -55,3 +55,50 @@ export {
   advanceChip,
   isChipComponent,
 } from "./ChipComponent";
+
+// Element Component
+export type { ElementComponent, Element } from "./ElementComponent";
+export {
+  createElementComponent,
+  isStrongAgainst,
+  isWeakAgainst,
+  isSameElement,
+  hasNoEffect,
+  getElementMultiplier,
+  isElementComponent,
+} from "./ElementComponent";
+
+// Invincibility Component
+export type { InvincibilityComponent } from "./InvincibilityComponent";
+export {
+  createInvincibilityComponent,
+  updateInvincibility,
+  grantInvincibility,
+  removeInvincibility,
+  isInvincibilityExpiring,
+  getInvincibilityProgress,
+  isInvincibilityComponent,
+} from "./InvincibilityComponent";
+
+// Status Effect Component
+export type { StatusEffectComponent, StatusEffect, ActiveStatusEffect } from "./StatusEffectComponent";
+export {
+  createStatusEffectComponent,
+  addStatusEffect,
+  removeStatusEffect,
+  updateStatusEffects,
+  hasStatusEffect,
+  getStatusEffect,
+  hasAnyStatusEffect,
+  getActiveStatusEffects,
+  clearAllStatusEffects,
+  isParalyzed,
+  isFrozen,
+  isBlinded,
+  isAsleep,
+  isSlowed,
+  isStunned,
+  isShielded,
+  isCharged,
+  isStatusEffectComponent,
+} from "./StatusEffectComponent";

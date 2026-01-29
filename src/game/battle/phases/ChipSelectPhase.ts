@@ -55,9 +55,11 @@ export class ChipSelectPhase implements PhaseHandler {
     // Clear previous selection
     context.selectedChips = [];
 
-    // TODO: Show chip select UI
+    // Chip select UI is shown automatically by battleStore's update loop
+    // which monitors phase transitions and auto-opens showChipSelect when
+    // entering the chip_select phase (see battleStore.ts lines 157-160)
     console.debug(
-      `Chip select phase - Turn ${context.turn}, Pool: ${context.chipPool.length} chips`
+      `Chip select phase - Turn ${context.turn}, Pool: ${context.chipPool.length} chips, UI auto-shown via store subscription`
     );
   }
 

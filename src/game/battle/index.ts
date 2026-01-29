@@ -77,3 +77,13 @@ export {
   applyArrowMovement,
 } from "./GridMovement";
 export type { Direction, MovementResult, MovementCapabilities } from "./GridMovement";
+
+// Status effect system
+export {
+  StatusEffectSystem,
+  entityCanAct,
+  entityCanMove,
+  getAccuracyModifier,
+  getSpeedModifier,
+  getDamageReduction,
+} from "./systems/StatusEffectSystem";
