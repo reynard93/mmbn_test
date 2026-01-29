@@ -11,12 +11,14 @@ import { TitleScreen } from "@/screens/TitleScreen";
 import { BattleScreen } from "@/screens/BattleScreen";
 import { FolderEditScreen } from "@/screens/FolderEditScreen";
 import { OverworldScreen } from "@/screens/OverworldScreen";
+import { NaviCustScreen } from "@/screens/NaviCustScreen";
+import { ChipTraderScreen } from "@/screens/ChipTraderScreen";
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type Screen = "Title" | "Battle" | "FolderEdit" | "Overworld";
+export type Screen = "Title" | "Battle" | "FolderEdit" | "Overworld" | "NaviCust" | "ChipTrader";
 
 export interface NavigationProps {
   navigate: (screen: Screen) => void;
@@ -83,6 +85,12 @@ export const AppNavigator: React.FC = () => {
 
       case "Overworld":
         return <OverworldScreen navigate={navigate} />;
+
+      case "NaviCust":
+        return <NaviCustScreen navigate={navigate} />;
+
+      case "ChipTrader":
+        return <ChipTraderScreen navigate={navigate} traderId="trader_basic" />;
 
       default:
         return <TitleScreen navigate={navigate} />;

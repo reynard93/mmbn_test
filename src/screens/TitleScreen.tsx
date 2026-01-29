@@ -33,7 +33,7 @@ import { COLORS } from "@/game/sprites/PlaceholderSprites";
 // Types
 // ============================================================================
 
-type Screen = "Title" | "Battle" | "FolderEdit";
+type Screen = "Title" | "Battle" | "FolderEdit" | "Overworld" | "NaviCust" | "ChipTrader";
 
 interface TitleScreenProps {
   navigate: (screen: Screen) => void;
@@ -256,9 +256,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ navigate }) => {
   }, []);
 
   const menuItems = [
-    { title: "NEW GAME", action: () => navigate("Battle"), disabled: false },
-    { title: "CONTINUE", action: () => {}, disabled: true },
-    { title: "OPTIONS", action: () => {}, disabled: true },
+    { title: "BATTLE", action: () => navigate("Battle"), disabled: false },
+    { title: "OVERWORLD", action: () => navigate("Overworld"), disabled: false },
+    { title: "FOLDER", action: () => navigate("FolderEdit"), disabled: false },
+    { title: "NAVI CUST", action: () => navigate("NaviCust"), disabled: false },
+    { title: "CHIP TRADER", action: () => navigate("ChipTrader"), disabled: false },
   ];
 
   const handlePress = useCallback(() => {

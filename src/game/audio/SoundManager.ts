@@ -39,35 +39,45 @@ export class SoundManager {
     this.initialized = true;
   }
 
-  /**
-   * Load sounds at game start
-   * Creates sound pools for frequently played sounds
-   */
-  async loadSounds(configs: SoundConfig[]): Promise<void> {
-    await this.initialize();
+   /**
+    * Load sounds at game start
+    * Creates sound pools for frequently played sounds
+    */
+   async loadSounds(configs: SoundConfig[]): Promise<void> {
+     await this.initialize();
 
-    const loadPromises = configs.map(async (config) => {
-      const poolSize = config.poolSize ?? 1;
-      const sounds: Audio.Sound[] = [];
+     const loadPromises = configs.map(async (config) => {
+       const poolSize = config.poolSize ?? 1;
+       const sounds: Audio.Sound[] = [];
 
-      // Create pool of sound instances
-      for (let i = 0; i < poolSize; i++) {
-        const { sound } = await Audio.Sound.createAsync(config.source, {
-          shouldPlay: false,
-          volume: (config.volume ?? 1.0) * this.globalVolume,
-        });
-        sounds.push(sound);
-      }
+       try {
+         // Create pool of sound instances
+         for (let i = 0; i < poolSize; i++) {
+           const { sound } = await Audio.Sound.createAsync(config.source, {
+             shouldPlay: false,
+             volume: (config.volume ?? 1.0) * this.globalVolume,
+           });
+           sounds.push(sound);
+         }
 
-      this.pools.set(config.key, {
-        sounds,
-        volume: config.volume ?? 1.0,
-      });
-      this.currentIndices.set(config.key, 0);
-    });
+         this.pools.set(config.key, {
+           sounds,
+           volume: config.volume ?? 1.0,
+         });
+         this.currentIndices.set(config.key, 0);
+       } catch (error) {
+         console.warn(`[SoundManager] Failed to load sound "${config.key}":`, error);
+         // Still register the key with empty pool so play() doesn't crash
+         this.pools.set(config.key, {
+           sounds: [],
+           volume: config.volume ?? 1.0,
+         });
+         this.currentIndices.set(config.key, 0);
+       }
+     });
 
-    await Promise.all(loadPromises);
-  }
+     await Promise.all(loadPromises);
+   }
 
   /**
    * Load a single sound
@@ -76,48 +86,54 @@ export class SoundManager {
     await this.loadSounds([config]);
   }
 
-  /**
-   * Play sound by key (with pooling for rapid fire)
-   * Uses round-robin through pool to prevent audio clipping
-   */
-  async play(
-    key: string,
-    options?: { volume?: number }
-  ): Promise<void> {
-    if (this.muted) return;
+   /**
+    * Play sound by key (with pooling for rapid fire)
+    * Uses round-robin through pool to prevent audio clipping
+    */
+   async play(
+     key: string,
+     options?: { volume?: number }
+   ): Promise<void> {
+     if (this.muted) return;
 
-    const pool = this.pools.get(key);
-    if (!pool) {
-      console.warn(`Sound not loaded: ${key}`);
-      return;
-    }
+     const pool = this.pools.get(key);
+     if (!pool) {
+       console.warn(`[SoundManager] Sound not loaded: ${key}`);
+       return;
+     }
 
-    // Get next sound in pool (round-robin)
-    const currentIndex = this.currentIndices.get(key) ?? 0;
-    const sound = pool.sounds[currentIndex];
+     // Handle empty pool (audio file failed to load)
+     if (pool.sounds.length === 0) {
+       console.debug(`[SoundManager] Audio file not available, skipping: ${key}`);
+       return;
+     }
 
-    if (!sound) {
-      console.warn(`Sound pool empty for: ${key}`);
-      return;
-    }
+     // Get next sound in pool (round-robin)
+     const currentIndex = this.currentIndices.get(key) ?? 0;
+     const sound = pool.sounds[currentIndex];
 
-    // Move to next sound in pool
-    this.currentIndices.set(key, (currentIndex + 1) % pool.sounds.length);
+     if (!sound) {
+       console.warn(`[SoundManager] Sound pool empty for: ${key}`);
+       return;
+     }
 
-    try {
-      // Calculate final volume
-      const soundVolume = options?.volume ?? pool.volume;
-      const finalVolume = soundVolume * this.globalVolume;
+     // Move to next sound in pool
+     this.currentIndices.set(key, (currentIndex + 1) % pool.sounds.length);
 
-      // Stop if playing, reset position, set volume, and play
-      await sound.stopAsync();
-      await sound.setPositionAsync(0);
-      await sound.setVolumeAsync(finalVolume);
-      await sound.playAsync();
-    } catch (error) {
-      console.error(`Error playing sound ${key}:`, error);
-    }
-  }
+     try {
+       // Calculate final volume
+       const soundVolume = options?.volume ?? pool.volume;
+       const finalVolume = soundVolume * this.globalVolume;
+
+       // Stop if playing, reset position, set volume, and play
+       await sound.stopAsync();
+       await sound.setPositionAsync(0);
+       await sound.setVolumeAsync(finalVolume);
+       await sound.playAsync();
+     } catch (error) {
+       console.error(`[SoundManager] Error playing sound ${key}:`, error);
+     }
+   }
 
   /**
    * Stop all instances of a sound

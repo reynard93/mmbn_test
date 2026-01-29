@@ -53,41 +53,51 @@ export class MusicManager {
     tracks.forEach((track) => this.registerTrack(track));
   }
 
-  /**
-   * Load and prepare a track for playback
-   */
-  async loadTrack(key: string): Promise<void> {
-    await this.initialize();
+   /**
+    * Load and prepare a track for playback
+    */
+   async loadTrack(key: string): Promise<void> {
+     await this.initialize();
 
-    const trackConfig = this.tracks.get(key);
-    if (!trackConfig) {
-      console.warn(`Music track not registered: ${key}`);
-      return;
-    }
+     const trackConfig = this.tracks.get(key);
+     if (!trackConfig) {
+       console.warn(`[MusicManager] Music track not registered: ${key}`);
+       return;
+     }
 
-    // Unload current track if different
-    if (this.currentTrack && this.currentKey !== key) {
-      await this.currentTrack.unloadAsync();
-      this.currentTrack = null;
-      this.currentKey = null;
-    }
+     // Unload current track if different
+     if (this.currentTrack && this.currentKey !== key) {
+       try {
+         await this.currentTrack.unloadAsync();
+       } catch (error) {
+         console.warn(`[MusicManager] Error unloading previous track:`, error);
+       }
+       this.currentTrack = null;
+       this.currentKey = null;
+     }
 
-    // Create new sound if needed
-    if (!this.currentTrack) {
-      const { sound } = await Audio.Sound.createAsync(
-        trackConfig.source,
-        {
-          shouldPlay: false,
-          isLooping: true,
-          volume: this.muted ? 0 : (trackConfig.volume ?? 1.0) * this.globalVolume,
-        },
-        this.createPlaybackStatusCallback(trackConfig)
-      );
+     // Create new sound if needed
+     if (!this.currentTrack) {
+       try {
+         const { sound } = await Audio.Sound.createAsync(
+           trackConfig.source,
+           {
+             shouldPlay: false,
+             isLooping: true,
+             volume: this.muted ? 0 : (trackConfig.volume ?? 1.0) * this.globalVolume,
+           },
+           this.createPlaybackStatusCallback(trackConfig)
+         );
 
-      this.currentTrack = sound;
-      this.currentKey = key;
-    }
-  }
+         this.currentTrack = sound;
+         this.currentKey = key;
+       } catch (error) {
+         console.warn(`[MusicManager] Failed to load music track "${key}":`, error);
+         this.currentTrack = null;
+         this.currentKey = null;
+       }
+     }
+   }
 
   /**
    * Create callback for handling loop points
@@ -107,140 +117,165 @@ export class MusicManager {
     };
   }
 
-  /**
-   * Play music track
-   */
-  async play(key: string, fadeIn?: number): Promise<void> {
-    await this.loadTrack(key);
+   /**
+    * Play music track
+    */
+   async play(key: string, fadeIn?: number): Promise<void> {
+     await this.loadTrack(key);
 
-    if (!this.currentTrack) return;
+     if (!this.currentTrack) {
+       console.debug(`[MusicManager] Audio file not available, skipping: ${key}`);
+       return;
+     }
 
-    const trackConfig = this.tracks.get(key);
-    const targetVolume = this.muted ? 0 : (trackConfig?.volume ?? 1.0) * this.globalVolume;
+     const trackConfig = this.tracks.get(key);
+     const targetVolume = this.muted ? 0 : (trackConfig?.volume ?? 1.0) * this.globalVolume;
 
-    if (fadeIn && fadeIn > 0) {
-      // Start at 0 volume and fade in
-      await this.currentTrack.setVolumeAsync(0);
-      await this.currentTrack.playAsync();
-      await this.fadeVolume(0, targetVolume, fadeIn);
-    } else {
-      await this.currentTrack.setVolumeAsync(targetVolume);
-      await this.currentTrack.playAsync();
-    }
-  }
+     try {
+       if (fadeIn && fadeIn > 0) {
+         // Start at 0 volume and fade in
+         await this.currentTrack.setVolumeAsync(0);
+         await this.currentTrack.playAsync();
+         await this.fadeVolume(0, targetVolume, fadeIn);
+       } else {
+         await this.currentTrack.setVolumeAsync(targetVolume);
+         await this.currentTrack.playAsync();
+       }
+     } catch (error) {
+       console.error(`[MusicManager] Error playing music ${key}:`, error);
+     }
+   }
 
-  /**
-   * Stop music with optional fade out
-   */
-  async stop(fadeOut?: number): Promise<void> {
-    if (!this.currentTrack) return;
+   /**
+    * Stop music with optional fade out
+    */
+   async stop(fadeOut?: number): Promise<void> {
+     if (!this.currentTrack) return;
 
-    this.clearFadeInterval();
+     this.clearFadeInterval();
 
-    if (fadeOut && fadeOut > 0) {
-      const status = await this.currentTrack.getStatusAsync();
-      if (status.isLoaded) {
-        await this.fadeVolume(status.volume, 0, fadeOut);
-      }
-    }
+     try {
+       if (fadeOut && fadeOut > 0) {
+         const status = await this.currentTrack.getStatusAsync();
+         if (status.isLoaded) {
+           await this.fadeVolume(status.volume, 0, fadeOut);
+         }
+       }
 
-    await this.currentTrack.stopAsync();
-    await this.currentTrack.setPositionAsync(0);
-  }
+       await this.currentTrack.stopAsync();
+       await this.currentTrack.setPositionAsync(0);
+     } catch (error) {
+       console.error(`[MusicManager] Error stopping music:`, error);
+     }
+   }
 
-  /**
-   * Pause music
-   */
-  async pause(): Promise<void> {
-    if (!this.currentTrack) return;
-    await this.currentTrack.pauseAsync();
-  }
+   /**
+    * Pause music
+    */
+   async pause(): Promise<void> {
+     if (!this.currentTrack) return;
+     try {
+       await this.currentTrack.pauseAsync();
+     } catch (error) {
+       console.error(`[MusicManager] Error pausing music:`, error);
+     }
+   }
 
-  /**
-   * Resume music
-   */
-  async resume(): Promise<void> {
-    if (!this.currentTrack) return;
-    await this.currentTrack.playAsync();
-  }
+   /**
+    * Resume music
+    */
+   async resume(): Promise<void> {
+     if (!this.currentTrack) return;
+     try {
+       await this.currentTrack.playAsync();
+     } catch (error) {
+       console.error(`[MusicManager] Error resuming music:`, error);
+     }
+   }
 
-  /**
-   * Cross-fade between tracks
-   */
-  async crossFade(toKey: string, duration: number = 1000): Promise<void> {
-    if (this.currentKey === toKey) return;
+   /**
+    * Cross-fade between tracks
+    */
+   async crossFade(toKey: string, duration: number = 1000): Promise<void> {
+     if (this.currentKey === toKey) return;
 
-    const oldTrack = this.currentTrack;
+     const oldTrack = this.currentTrack;
 
-    // Load new track
-    const newTrackConfig = this.tracks.get(toKey);
-    if (!newTrackConfig) {
-      console.warn(`Music track not registered: ${toKey}`);
-      return;
-    }
+     // Load new track
+     const newTrackConfig = this.tracks.get(toKey);
+     if (!newTrackConfig) {
+       console.warn(`[MusicManager] Music track not registered: ${toKey}`);
+       return;
+     }
 
-    await this.initialize();
+     await this.initialize();
 
-    // Create new track
-    const { sound: newTrack } = await Audio.Sound.createAsync(
-      newTrackConfig.source,
-      {
-        shouldPlay: false,
-        isLooping: true,
-        volume: 0,
-      },
-      this.createPlaybackStatusCallback(newTrackConfig)
-    );
+     try {
+       // Create new track
+       const { sound: newTrack } = await Audio.Sound.createAsync(
+         newTrackConfig.source,
+         {
+           shouldPlay: false,
+           isLooping: true,
+           volume: 0,
+         },
+         this.createPlaybackStatusCallback(newTrackConfig)
+       );
 
-    // Start new track
-    this.currentTrack = newTrack;
-    this.currentKey = toKey;
-    await newTrack.playAsync();
+       // Start new track
+       this.currentTrack = newTrack;
+       this.currentKey = toKey;
+       await newTrack.playAsync();
 
-    // Cross-fade
-    const targetVolume = this.muted ? 0 : (newTrackConfig.volume ?? 1.0) * this.globalVolume;
-    const steps = Math.ceil(duration / FADE_INTERVAL_MS);
-    let step = 0;
+       // Cross-fade
+       const targetVolume = this.muted ? 0 : (newTrackConfig.volume ?? 1.0) * this.globalVolume;
+       const steps = Math.ceil(duration / FADE_INTERVAL_MS);
+       let step = 0;
 
-    let oldVolume = 0;
-    if (oldTrack) {
-      const oldStatus = await oldTrack.getStatusAsync();
-      if (oldStatus.isLoaded) {
-        oldVolume = oldStatus.volume;
-      }
-    }
+       let oldVolume = 0;
+       if (oldTrack) {
+         const oldStatus = await oldTrack.getStatusAsync();
+         if (oldStatus.isLoaded) {
+           oldVolume = oldStatus.volume;
+         }
+       }
 
-    this.clearFadeInterval();
+       this.clearFadeInterval();
 
-    await new Promise<void>((resolve) => {
-      this.fadeInterval = setInterval(async () => {
-        step++;
-        const progress = step / steps;
+       await new Promise<void>((resolve) => {
+         this.fadeInterval = setInterval(async () => {
+           step++;
+           const progress = step / steps;
 
-        // Fade out old track
-        if (oldTrack) {
-          const oldNewVolume = oldVolume * (1 - progress);
-          await oldTrack.setVolumeAsync(Math.max(0, oldNewVolume));
-        }
+           // Fade out old track
+           if (oldTrack) {
+             const oldNewVolume = oldVolume * (1 - progress);
+             await oldTrack.setVolumeAsync(Math.max(0, oldNewVolume)).catch(console.error);
+           }
 
-        // Fade in new track
-        const newVolume = targetVolume * progress;
-        await newTrack.setVolumeAsync(Math.min(targetVolume, newVolume));
+           // Fade in new track
+           const newVolume = targetVolume * progress;
+           await newTrack.setVolumeAsync(Math.min(targetVolume, newVolume)).catch(console.error);
 
-        if (step >= steps) {
-          this.clearFadeInterval();
+           if (step >= steps) {
+             this.clearFadeInterval();
 
-          // Cleanup old track
-          if (oldTrack) {
-            await oldTrack.stopAsync();
-            await oldTrack.unloadAsync();
-          }
+             // Cleanup old track
+             if (oldTrack) {
+               await oldTrack.stopAsync().catch(console.error);
+               await oldTrack.unloadAsync().catch(console.error);
+             }
 
-          resolve();
-        }
-      }, FADE_INTERVAL_MS);
-    });
-  }
+             resolve();
+           }
+         }, FADE_INTERVAL_MS);
+       });
+     } catch (error) {
+       console.warn(`[MusicManager] Failed to cross-fade to "${toKey}":`, error);
+       this.currentTrack = null;
+       this.currentKey = null;
+     }
+   }
 
   /**
    * Fade volume from one level to another
@@ -342,18 +377,22 @@ export class MusicManager {
     return status.isLoaded && status.isPlaying;
   }
 
-  /**
-   * Cleanup - unload current track
-   */
-  async unload(): Promise<void> {
-    this.clearFadeInterval();
+   /**
+    * Cleanup - unload current track
+    */
+   async unload(): Promise<void> {
+     this.clearFadeInterval();
 
-    if (this.currentTrack) {
-      await this.currentTrack.unloadAsync();
-      this.currentTrack = null;
-      this.currentKey = null;
-    }
-  }
+     if (this.currentTrack) {
+       try {
+         await this.currentTrack.unloadAsync();
+       } catch (error) {
+         console.error(`[MusicManager] Error unloading music:`, error);
+       }
+       this.currentTrack = null;
+       this.currentKey = null;
+     }
+   }
 }
 
 // Singleton instance

@@ -33,6 +33,9 @@ import {
   type InteractionResult,
 } from '@/game/overworld/Interactable';
 
+// Real world maps
+import { REAL_WORLD_MAP_LOOKUP } from '@/data/maps/realWorld';
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -42,8 +45,8 @@ type Screen = 'Title' | 'Battle' | 'FolderEdit' | 'Overworld';
 interface OverworldScreenProps {
   /** Navigation function */
   navigate: (screen: Screen) => void;
-  /** Initial map to load */
-  initialMapId?: string;
+  /** Initial map ID to load (from REAL_WORLD_MAP_LOOKUP) */
+  mapId?: string;
   /** Callback when transitioning to battle */
   onBattleStart?: () => void;
   /** Callback when jacking in */
@@ -61,6 +64,83 @@ interface OverworldScreenProps {
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const TILE_SIZE = 32;
 const GAME_LOOP_INTERVAL = 16; // ~60fps
+
+// ============================================================================
+// Interactable Population
+// ============================================================================
+
+/**
+ * Populate interactables from map tiles
+ * Scans for N (NPC) and J (jack-in) tiles and creates appropriate interactables
+ */
+function populateInteractablesFromMap(map: TileMap): InteractableRegistry {
+  const registry = new InteractableRegistry();
+  const npcNames: Record<string, string> = {
+    lans_room: "Lan's Mom",
+    lans_house_1f: "Dad",
+    acdc_town: "Townsperson",
+    school_entrance: "Teacher",
+    dex_house: "Dex",
+  };
+
+  const npcSprites: Record<string, string> = {
+    lans_room: "npc_mom",
+    lans_house_1f: "npc_dad",
+    acdc_town: "npc_townsperson",
+    school_entrance: "npc_teacher",
+    dex_house: "npc_dex",
+  };
+
+  let npcCount = 0;
+  let jackInCount = 0;
+
+  // Scan tiles for interactables
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const tile = map.tiles[y]?.[x];
+      if (!tile) continue;
+
+      // Create NPC from 'N' tile
+      if (tile.type === 'npc') {
+        npcCount++;
+        const npcId = `npc_${map.id}_${npcCount}`;
+        const baseName = npcNames[map.id] || 'NPC';
+        const name = npcCount > 1 ? `${baseName} ${npcCount}` : baseName;
+        const spriteId = npcSprites[map.id] || 'npc_default';
+
+        registry.register(createNPC(
+          npcId,
+          name,
+          { x, y },
+          `dialog_${map.id}_npc_${npcCount}`,
+          {
+            facing: 'down',
+            spriteId,
+            movementPattern: 'stationary',
+          }
+        ));
+      }
+
+      // Create jack-in point from 'J' tile
+      if (tile.type === 'jack_in') {
+        jackInCount++;
+        const jackInId = `jack_in_${map.id}_${jackInCount}`;
+        const deviceName = `Computer ${jackInCount > 1 ? jackInCount : ''}`.trim();
+
+        registry.register(createJackInPoint(
+          jackInId,
+          deviceName,
+          { x, y },
+          'acdc_homepage', // Default cyberworld map
+          { x: 5, y: 5 }, // Default spawn position
+          { unlocked: true }
+        ));
+      }
+    }
+  }
+
+  return registry;
+}
 
 // ============================================================================
 // Demo Map Creation
@@ -196,18 +276,29 @@ function createDemoInteractables(): InteractableRegistry {
 
 export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   navigate,
-  initialMapId = 'demo_town',
+  mapId = 'lans_room',
   onBattleStart,
   onJackIn,
   onMapTransition,
   debug = false,
 }) => {
   // State
-  const [map, setMap] = useState<TileMap>(() => createDemoMap());
+  const [map, setMap] = useState<TileMap>(() => {
+    // Load real world map or fall back to demo
+    const realMap = REAL_WORLD_MAP_LOOKUP[mapId];
+    return realMap || createDemoMap();
+  });
   const [player, setPlayer] = useState<OverworldPlayer>(() => 
     createOverworldPlayer(map.spawnPoint.x, map.spawnPoint.y, 'down')
   );
-  const [interactables] = useState<InteractableRegistry>(() => createDemoInteractables());
+  const [interactables] = useState<InteractableRegistry>(() => {
+    // Populate interactables from map tiles
+    const realMap = REAL_WORLD_MAP_LOOKUP[mapId];
+    if (realMap) {
+      return populateInteractablesFromMap(realMap);
+    }
+    return createDemoInteractables();
+  });
   const [interactionMessage, setInteractionMessage] = useState<string | null>(null);
 
   // Refs
@@ -298,24 +389,32 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
         }
       }
 
-      // Handle continuous movement if direction is held
-      if (!updatedPlayer.isMoving && currentDirection) {
-        const { player: movedPlayer, result } = controller.move(
-          updatedPlayer,
-          currentDirection,
-          map
-        );
-        
-        // Check for map transition
-        if (result.connection && !result.connection.requiresInteraction) {
-          onMapTransition?.(result.connection.toMapId, {
-            x: result.connection.toX,
-            y: result.connection.toY,
-          });
-        }
-        
-        return movedPlayer;
-      }
+       // Handle continuous movement if direction is held
+       if (!updatedPlayer.isMoving && currentDirection) {
+         const { player: movedPlayer, result } = controller.move(
+           updatedPlayer,
+           currentDirection,
+           map
+         );
+         
+         // Check for map transition (auto-transition on door tiles)
+         if (result.connection && !result.connection.requiresInteraction) {
+           const targetMap = REAL_WORLD_MAP_LOOKUP[result.connection.toMapId];
+           if (targetMap) {
+             // Update map and player position
+             setMap(targetMap);
+             setPlayer(createOverworldPlayer(
+               result.connection.toX,
+               result.connection.toY,
+               'down'
+             ));
+             // Reset controller state for new map
+             controllerRef.current = new PlayerController();
+           }
+         }
+         
+         return movedPlayer;
+       }
 
       return updatedPlayer;
     });
@@ -337,42 +436,56 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   // Interaction Handler
   // ==========================================================================
 
-  const handleInteractionResult = useCallback((result: InteractionResult) => {
-    switch (result.type) {
-      case 'dialog':
-        setInteractionMessage(`Dialog: ${result.dialogId}`);
-        // In a real implementation, this would open the dialog system
-        setTimeout(() => setInteractionMessage(null), 2000);
-        break;
+   const handleInteractionResult = useCallback((result: InteractionResult) => {
+     switch (result.type) {
+       case 'dialog':
+         setInteractionMessage(`Dialog: ${result.dialogId}`);
+         // In a real implementation, this would open the dialog system
+         setTimeout(() => setInteractionMessage(null), 2000);
+         break;
 
-      case 'jack_in':
-        setInteractionMessage('Jacking in...');
-        onJackIn?.(result.targetMapId);
-        setTimeout(() => setInteractionMessage(null), 1000);
-        break;
+       case 'jack_in':
+         setInteractionMessage('Jacking in...');
+         onJackIn?.(result.targetMapId);
+         setTimeout(() => setInteractionMessage(null), 1000);
+         break;
 
-      case 'transition':
-        onMapTransition?.(result.targetMapId, result.targetPosition);
-        break;
+       case 'transition': {
+         // Handle map transition (doors)
+         const targetMap = REAL_WORLD_MAP_LOOKUP[result.targetMapId];
+         if (targetMap) {
+           setMap(targetMap);
+           setPlayer(createOverworldPlayer(
+             result.targetPosition.x,
+             result.targetPosition.y,
+             result.targetFacing || 'down'
+           ));
+           // Reset controller state for new map
+           controllerRef.current = new PlayerController();
+           setInteractionMessage('Entering...');
+           setTimeout(() => setInteractionMessage(null), 500);
+         }
+         break;
+       }
 
-      case 'item':
-        setInteractionMessage(
-          `Got ${result.category}: ${result.itemId} x${result.quantity}`
-        );
-        // Remove item from registry if consumed
-        setTimeout(() => setInteractionMessage(null), 2000);
-        break;
+       case 'item':
+         setInteractionMessage(
+           `Got ${result.category}: ${result.itemId} x${result.quantity}`
+         );
+         // Remove item from registry if consumed
+         setTimeout(() => setInteractionMessage(null), 2000);
+         break;
 
-      case 'shop':
-        setInteractionMessage('Shop opened');
-        // Would open shop UI
-        setTimeout(() => setInteractionMessage(null), 2000);
-        break;
+       case 'shop':
+         setInteractionMessage('Shop opened');
+         // Would open shop UI
+         setTimeout(() => setInteractionMessage(null), 2000);
+         break;
 
-      default:
-        break;
-    }
-  }, [onJackIn, onMapTransition]);
+       default:
+         break;
+     }
+   }, [onJackIn]);
 
   // ==========================================================================
   // Render
