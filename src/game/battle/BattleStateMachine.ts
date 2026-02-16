@@ -153,7 +153,9 @@ export class BattleStateMachine {
     }
 
     // Log transition for debugging
-    console.debug(`Battle phase: ${previousPhase} -> ${phase}`);
+    if (__DEV__) {
+      console.debug(`Battle phase: ${previousPhase} -> ${phase}`);
+    }
   }
 
   // ==========================================================================

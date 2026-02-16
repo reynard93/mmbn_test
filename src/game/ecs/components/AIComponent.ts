@@ -12,7 +12,10 @@ import { ComponentTypes } from "../types";
 // ============================================================================
 
 /**
- * AI behavior patterns (matches entity.ts AIPattern)
+ * AI behavior identifier.
+ *
+ * Supports legacy high-level patterns (aggressive/defensive/etc.) and
+ * concrete behavior keys registered in EnemyAI (e.g. "mettaur", "gutsman").
  */
 export type AIPattern =
   | "aggressive"
@@ -21,7 +24,8 @@ export type AIPattern =
   | "tactical"
   | "stationary"
   | "patrol"
-  | "boss";
+  | "boss"
+  | (string & {});
 
 /**
  * AI state machine states

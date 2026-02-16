@@ -8,6 +8,8 @@ import { Entity } from "@/game/ecs/Entity";
 import { createHealthComponent } from "@/game/ecs/components/HealthComponent";
 import { createPositionFromGrid } from "@/game/ecs/components/PositionComponent";
 import { createSpriteComponent } from "@/game/ecs/components/SpriteComponent";
+import { createTeamComponent } from "@/game/ecs/components/TeamComponent";
+import { createAIComponent } from "@/game/ecs/components/AIComponent";
 import type { World } from "@/game/ecs/World";
 import type { BattleGrid } from "@/game/battle/BattleGrid";
 
@@ -27,6 +29,8 @@ export interface EnemyConfig {
   gridY: number;
   /** Sprite key for rendering */
   spriteKey?: string;
+  /** Registered enemy AI behavior key (e.g. "mettaur", "canodumb") */
+  aiType?: string;
 }
 
 /**
@@ -68,6 +72,7 @@ export function spawnEnemy(
   config: EnemyConfig
 ): EntityId {
   const entity = new Entity(config.id as EntityId);
+  const aiType = config.aiType ?? (config.spriteKey ?? config.name).toLowerCase();
   
   // Add health component
   entity.addComponent(createHealthComponent(config.hp, config.hp));
@@ -77,6 +82,19 @@ export function spawnEnemy(
   
   // Add sprite component for rendering
   entity.addComponent(createSpriteComponent(config.spriteKey ?? "placeholder"));
+
+  // Add team and AI components for combat/targeting systems
+  entity.addComponent(createTeamComponent("enemy"));
+  entity.addComponent(
+    createAIComponent("aggressive", {
+      stateData: {
+        aiType,
+      },
+    })
+  );
+
+  // Add enemy tag for convenience queries
+  entity.addTag("enemy");
   
   // Add to world
   world.addEntity(entity);
@@ -131,6 +149,9 @@ export function spawnPlayer(
   
   // Add sprite component for rendering (megaman sprite)
   entity.addComponent(createSpriteComponent("megaman"));
+
+  // Add team component for targeting/friendly-fire checks
+  entity.addComponent(createTeamComponent("player"));
   
   // Add player tag for easy identification
   entity.addTag("player");

@@ -78,15 +78,6 @@ export class ResultPhase implements PhaseHandler {
     // Calculate rewards
     context.rewards = this.calculateRewards(context);
 
-    // Log result
-    if (context.playerWon) {
-      console.debug(
-        `Victory! Busting Level: ${context.bustingLevel}, Zenny: ${context.rewards?.zennyEarned}`
-      );
-    } else {
-      console.debug("Defeat!");
-    }
-
     // Show result screen UI
     context.showResultScreen = true;
 
@@ -120,7 +111,6 @@ export class ResultPhase implements PhaseHandler {
   exit(context: BattleContext): void {
     // Hide result screen UI
     context.showResultScreen = false;
-    console.debug("Exiting battle result");
   }
 
   // ==========================================================================
@@ -133,7 +123,9 @@ export class ResultPhase implements PhaseHandler {
   private playResultSound(isVictory: boolean): void {
     const soundKey = isVictory ? SOUNDS.VICTORY : SOUNDS.DEFEAT;
     playSound(soundKey).catch((err) => {
-      console.debug(`Could not play result sound: ${err}`);
+      if (__DEV__) {
+        console.debug(`Could not play result sound: ${err}`);
+      }
     });
   }
 

@@ -24,7 +24,7 @@ import {
   createResultPhase,
 } from "@/game/battle/phases";
 import { spawnEnemies, spawnPlayer, MOCK_ENEMY_CONFIGS } from "@/data/mockEnemies";
-import { inputManager, type Direction } from "@/game/input/InputManager";
+import { type Direction } from "@/game/input/InputManager";
 import { ComponentTypes } from "@/game/ecs/types";
 import type { PositionComponent } from "@/game/ecs/components/PositionComponent";
 
@@ -89,21 +89,17 @@ export const useBattleStore = create<BattleStore>((set, get) => ({
     const context = createBattleContext(config);
 
     // Spawn player into the world
-    const playerId = spawnPlayer(
+    spawnPlayer(
       context.world,
       context.grid,
       context.playerHP,
       context.playerMaxHP,
       context.playerEntityId
     );
-    console.debug(`Spawned player: ${playerId}`);
 
     // Spawn mock enemies into the world
     const enemyIds = spawnEnemies(context.world, context.grid, MOCK_ENEMY_CONFIGS);
     context.enemyIds = enemyIds;
-    
-    console.debug(`Spawned ${enemyIds.length} enemies:`, enemyIds);
-    console.debug(`World entity count: ${context.world.getEntityCount()}`);
 
     // Generate initial chip pool
     context.chipPool = generateChipPool(context);
@@ -184,11 +180,9 @@ export const useBattleStore = create<BattleStore>((set, get) => ({
     if (!context || !stateMachine) return;
     const phase = stateMachine.getCurrentPhase();
     if (phase !== "execution") {
-      console.debug(`movePlayer blocked: phase is ${phase}, not execution`);
       return;
     }
     if (!direction) return;
-    console.debug(`movePlayer called: direction=${direction}`);
 
     const playerEntity = context.world.getEntity(context.playerEntityId);
     if (!playerEntity) return;
@@ -228,13 +222,9 @@ export const useBattleStore = create<BattleStore>((set, get) => ({
       position.gridY = newY;
       position.x = newX * 40; // Update pixel position (40px per grid cell)
       position.y = newY * 40;
-      
-      console.debug(`Player moved to grid (${newX}, ${newY})`);
-      
+
       // Trigger re-render
       set({ context: { ...context } });
-    } else {
-      console.debug(`Player move failed: target (${newX}, ${newY}) blocked or same position`);
     }
   },
 

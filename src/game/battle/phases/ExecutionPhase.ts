@@ -63,12 +63,8 @@ export class ExecutionPhase implements PhaseHandler {
     // checks the phase is "execution" before allowing movement
 
     // Start enemy AI systems
-    this.enemyAISystem = createEnemyAISystem();
+    this.enemyAISystem = createEnemyAISystem(context.world, context.grid);
     context.world.addSystem(this.enemyAISystem);
-
-    console.debug(
-      `Execution phase started - ${context.selectedChips.length} chips queued`
-    );
   }
 
   /**
@@ -136,8 +132,6 @@ export class ExecutionPhase implements PhaseHandler {
     // Clear used chips
     context.selectedChips = [];
     this.currentChipIndex = 0;
-
-    console.debug("Execution phase ended");
   }
 
   // ==========================================================================
@@ -193,15 +187,8 @@ export class ExecutionPhase implements PhaseHandler {
     const result = this.chipEffectSystem.executeChip(effectContext);
 
     if (result.success) {
-      console.debug(
-        `Chip effect executed: ${chip.chip.name} - ` +
-        `${result.hitEntities.length} hits, ${result.totalDamage} damage`
-      );
-
       // Track total damage dealt for result screen
       context.totalDamageDealt += result.totalDamage;
-    } else {
-      console.debug(`Chip effect failed: ${chip.chip.name} - ${result.error}`);
     }
 
     return true;

@@ -9,10 +9,11 @@
 
 import { BaseSystem } from "../../ecs/System";
 import { ComponentTypes } from "../../ecs/types";
-import type { Entity, IEntity } from "../../ecs";
+import type { IEntity } from "../../ecs";
+import type { Entity } from "../../ecs/Entity";
 import type { World } from "../../ecs/World";
 import type { BattleGrid } from "../BattleGrid";
-import { BaseEnemyAI, createAIBehavior } from "../../enemies/EnemyAI";
+import { BaseEnemyAI, createAIBehavior } from "../../enemies";
 import type { AIComponent } from "../../ecs/components/AIComponent";
 import type { TeamComponent } from "../../ecs/components/TeamComponent";
 import type { HealthComponent } from "../../ecs/components/HealthComponent";
@@ -26,6 +27,9 @@ import type { EntityId } from "../../ecs/types";
  * EnemyAISystem handles AI updates for all enemy entities
  */
 export class EnemyAISystem extends BaseSystem {
+  private readonly world: World;
+  private readonly grid: BattleGrid;
+
   /** System name */
   public readonly name = "EnemyAISystem";
 
@@ -38,12 +42,16 @@ export class EnemyAISystem extends BaseSystem {
   /** Cache of AI behavior instances by entity ID */
   private aiBehaviors: Map<EntityId, BaseEnemyAI> = new Map();
 
+  constructor(world: World, grid: BattleGrid) {
+    super();
+    this.world = world;
+    this.grid = grid;
+  }
+
   /**
    * Initialize the system
    */
-  init(): void {
-    console.debug("EnemyAISystem initialized");
-  }
+  init(): void {}
 
   /**
    * Update all enemy AI behaviors
@@ -69,7 +77,8 @@ export class EnemyAISystem extends BaseSystem {
       // Get or create AI behavior instance
       let aiBehavior = this.aiBehaviors.get(entityId);
       if (!aiBehavior) {
-        const behavior = createAIBehavior(aiComponent.pattern);
+        const behaviorName = this.getBehaviorName(aiComponent);
+        const behavior = createAIBehavior(behaviorName);
         if (behavior instanceof BaseEnemyAI) {
           aiBehavior = behavior;
           this.aiBehaviors.set(entityId, aiBehavior);
@@ -77,15 +86,21 @@ export class EnemyAISystem extends BaseSystem {
       }
 
       if (aiBehavior) {
-        // Create a typed entity for AI update
-        const typedEntity = entity as unknown as Entity;
-        const typedWorld = {} as World;
-        const typedGrid = {} as BattleGrid;
-
-        // Update AI behavior
-        aiBehavior.update(typedEntity, typedWorld, typedGrid, delta);
+        aiBehavior.update(entity as Entity, this.world, this.grid, delta);
       }
     }
+  }
+
+  /**
+   * Resolve registered AI behavior name for an entity.
+   * Prefers explicit stateData.aiType, falls back to component pattern.
+   */
+  private getBehaviorName(aiComponent: AIComponent): string {
+    const aiType = aiComponent.stateData["aiType"];
+    if (typeof aiType === "string" && aiType.length > 0) {
+      return aiType;
+    }
+    return aiComponent.pattern;
   }
 
   /**
@@ -93,7 +108,6 @@ export class EnemyAISystem extends BaseSystem {
    */
   destroy(): void {
     this.aiBehaviors.clear();
-    console.debug("EnemyAISystem destroyed");
   }
 
   /**
@@ -120,6 +134,6 @@ export class EnemyAISystem extends BaseSystem {
 /**
  * Create a new EnemyAISystem instance
  */
-export function createEnemyAISystem(): EnemyAISystem {
-  return new EnemyAISystem();
+export function createEnemyAISystem(world: World, grid: BattleGrid): EnemyAISystem {
+  return new EnemyAISystem(world, grid);
 }

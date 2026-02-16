@@ -29,7 +29,6 @@ async function playBattleStartSound(): Promise<void> {
 
     // Check if Audio API is available
     if (!Audio?.Sound) {
-      console.debug("Audio API not available, skipping battle start sound");
       return;
     }
 
@@ -45,11 +44,12 @@ async function playBattleStartSound(): Promise<void> {
     // const { sound } = await Audio.Sound.createAsync(require('./assets/battle_start.mp3'));
     // await sound.playAsync();
 
-    // For now, log that sound would play
-    console.debug("Battle start sound played");
+    // For now, this is a no-op placeholder until a sound asset is wired.
   } catch (error) {
     // Gracefully handle audio errors - continue without sound
-    console.debug("Could not play battle start sound:", error instanceof Error ? error.message : error);
+    if (__DEV__) {
+      console.debug("Could not play battle start sound:", error instanceof Error ? error.message : error);
+    }
   }
 }
 
@@ -110,7 +110,6 @@ export class IntroPhase implements PhaseHandler {
 
     // Start intro animation
     this.animationStarted = true;
-    console.debug("Battle intro started");
   }
 
   /**
@@ -137,7 +136,6 @@ export class IntroPhase implements PhaseHandler {
   exit(_context: BattleContext): void {
     // Stop intro animation
     this.animationStarted = false;
-    console.debug("Battle intro complete");
   }
 }
 

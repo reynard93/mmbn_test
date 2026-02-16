@@ -274,10 +274,8 @@ export function updateBustingScore(
  * Check if all enemies are defeated
  */
 export function allEnemiesDefeated(context: BattleContext): boolean {
-  console.debug(`Checking enemies: ${context.enemyIds.length} enemy IDs`);
   for (const enemyId of context.enemyIds) {
     const entity = context.world.getEntity(enemyId);
-    console.debug(`Enemy ${enemyId}: found=${!!entity}, active=${entity?.isActive}`);
     if (entity && entity.isActive) {
       return false;
     }

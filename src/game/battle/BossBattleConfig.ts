@@ -14,6 +14,7 @@ import { createHealthComponent } from "../ecs/components/HealthComponent";
 import { createPositionFromGrid } from "../ecs/components/PositionComponent";
 import { createSpriteComponent } from "../ecs/components/SpriteComponent";
 import { createAIComponent } from "../ecs/components/AIComponent";
+import { createTeamComponent } from "../ecs/components/TeamComponent";
 import type { World } from "../ecs/World";
 import type { BattleGrid } from "./BattleGrid";
 import type { Dialog, DialogLine } from "../dialog/DialogSystem";
@@ -125,8 +126,9 @@ export function createBossEntity(
   // Add sprite component (boss sprite key matches boss ID)
   entity.addComponent(createSpriteComponent(bossId));
 
-  // Add AI component with boss pattern
-  entity.addComponent(createAIComponent("boss", {
+  // Add team + AI components
+  entity.addComponent(createTeamComponent("enemy"));
+  entity.addComponent(createAIComponent(bossData.aiType, {
     stateData: {
       bossId,
       version,
